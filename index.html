@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Let me in</title>
+<meta name="claude:search" content="A playable 2D game after Wuthering Heights. You are Catherine's ghost, who is the wind: steer across the moor, gust to open gates and fell trees, and lead Heathcliff by his lantern without blowing it out. Engraved, print-like scenes in violet, marsh green, crimson and heather, with generated music and passages from the novel.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Goudy+Bookletter+1911&family=Homemade+Apple&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:only light;--paper:#cfcbe6;--ink:#2b2746;--serif:"Goudy Bookletter 1911","Sorts Mill Goudy",Georgia,serif}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--paper);color:var(--ink);font:18px/1.35 var(--serif);overflow:hidden;transition:background 2s,color 2s;
+ -webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#print{position:fixed;inset:0;display:grid;grid-template-rows:minmax(0,1fr) auto;padding:14px 14px 0}
+#stage{position:relative;overflow:hidden;background:#17131f}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block;cursor:crosshair}
+footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) minmax(0,1fr);align-items:center;gap:20px;height:88px;padding:0 4px}
+#where{font-size:17px;line-height:1.2}
+#hint{text-align:center;text-wrap:balance;font-size:20px;line-height:1.25;margin:0;transition:opacity .35s}
+#tools{display:flex;justify-content:flex-end;align-items:center;gap:4px}
+#feathers{margin-right:8px;font-size:17px;white-space:nowrap}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;min-width:44px;padding:0 10px;cursor:pointer;border-radius:2px}
+button:hover{text-decoration:underline;text-underline-offset:4px}
+button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+#card,#pause{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;text-align:center;padding:24px;background:var(--ink);color:var(--paper);
+ opacity:0;visibility:hidden;transition:opacity .9s,visibility .9s}
+#card.on,#pause.on{opacity:1;visibility:visible}
+#pause{transition-duration:.25s;background:color-mix(in srgb,var(--ink) 90%,transparent)}
+h1,h2{font-weight:400;margin:0;font-size:clamp(36px,6vw,64px);line-height:1.05}
+#card p{font-size:21px;line-height:1.4;max-width:30em;margin:18px 0 0;text-wrap:balance}
+#pause ul{list-style:none;margin:22px 0 10px;padding:0}
+#pause li button{font-size:22px}
+#pause li button:disabled{opacity:.6;cursor:default;text-decoration:none}
+#pause p{margin:0 0 8px;max-width:34em}
+#gust{position:absolute;right:18px;bottom:18px;width:92px;height:92px;border:2px solid #fff;border-radius:50%;color:#fff;font-size:20px;display:none;touch-action:none;background:#0005}
+body.touch.playing #gust{display:block}
+#end{position:absolute;inset:auto 0 26px;display:none;justify-content:center}
+#end.on{display:flex}
+#end button{background:var(--ink);color:var(--paper);padding:0 26px;font-size:20px;min-height:52px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:700px){
+ #print{padding:8px 8px 0}
+ footer{height:118px;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto 1fr;gap:0 8px;align-items:center}
+ #hint{grid-column:1/-1;grid-row:2;font-size:17px;align-self:start}
+ #where{font-size:16px}#feathers{font-size:16px;margin-right:2px}button{padding:0 7px}
+ #gust{width:80px;height:80px}
+}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+</style>
+</head>
+<body>
+<div id="print">
+  <main id="stage">
+    <canvas id="c" tabindex="0" aria-label="The moor. Steer with the mouse, a finger or the arrow keys. Click or press space to gust."></canvas>
+    <button id="gust">Gust</button>
+    <div id="end"><button id="again">Walk the moor again</button></div>
+    <section id="card" aria-live="polite"><h2 id="cardTitle"></h2><p id="cardText"></p></section>
+    <section id="pause" aria-label="Paused">
+      <h2>Paused</h2>
+      <ul id="chapters"></ul>
+      <p>Steer with the mouse, a finger or the arrow keys. Click or press space to gust. P pauses, M mutes.</p>
+      <button id="resume">Back to the moor</button>
+    </section>
+  </main>
+  <footer>
+    <div id="where">Let me in</div>
+    <p id="hint" aria-live="polite">Move, then click or tap to knock at the window.</p>
+    <div id="tools"><span id="feathers"></span><button id="mute" aria-pressed="false">Mute</button><button id="pauseBtn">Pause</button></div>
+  </footer>
+</div>
+<div id="spoken" class="sr" aria-live="polite"></div>
+<script src="js/data.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/draw.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
