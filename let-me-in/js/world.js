@@ -3,6 +3,25 @@
 const TAU = Math.PI * 2, clamp = (v, a, b) => v < a ? a : v > b ? b : v, lerp = (a, b, t) => a + (b - a) * t,
   smooth = t => (t = clamp(t, 0, 1), t * t * (3 - 2 * t)), rand = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a);
 const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s); };
+// How people walk and run. Everything is in body heights; s is speed in body heights per second.
+// A foot lands on its heel, stays exactly where it is while the body passes over it, rolls off its toe and swings through.
+// Planted feet and two-bone knees after the rig in github.com/artemnovitckii/claude-animation-skills (MIT).
+const Gait = {
+  ease: t => (t = t < 0 ? 0 : t > 1 ? 1 : t, t * t * (3 - 2 * t)),
+  // the size of a stride at this speed: run 0 (walk) to 1 (run), S stride length, r reach of the planted foot, duty share of the stride it is planted
+  of(s) { const run = this.ease((s - 1.45) / .5), walk = Math.min(.76, Math.max(.42, .42 + .29 * s)), S = walk + (Math.min(1.7, Math.max(1.1, .55 + .42 * s)) - walk) * run, r = walk * .3 * (1 - run) + .205 * run; return {run, S, r, duty: 2 * r / S, on: this.ease(s / .3)}; },
+  // move a figure's stride on by the ground it really covered. m keeps ph (radians) and v (smoothed px/s); h is its height in px
+  go(m, v, dt, h) { v = Math.abs(v); m.v = (m.v || 0) + (v - (m.v || 0)) * Math.min(1, dt * 12); m.ph += v * dt * Math.PI * 2 / (this.of(m.v / h).S * h); },
+  // one foot at phase p (0 to 1): ankle x, y and the tilt of the sole, toe up is positive
+  foot(p, G) { p = ((p % 1) + 1) % 1; const L = .07, A = .032, {run, r, duty} = G, off = 1.0, strike = .34 * (1 - run * .8), roll = (c, w) => [c + L - L * Math.cos(w) + A * Math.sin(w), -L * Math.sin(w) - A * Math.cos(w)];
+    if (p < duty) { const u = p / duty, c = r - 2 * r * u, w = this.ease((u - .6) / .4) * off; if (w > 0) { const [x, y] = roll(c, w); return [x, y, -w]; } const t = strike * (1 - this.ease(u / .18)); return [c - A * Math.sin(t) * .5, -A - .012 * t, t]; }
+    const q = (p - duty) / (1 - duty), [x0, y0] = roll(-r, off), x1 = r, k = -r * (1 - duty) / duty * .7, q2 = q * q, q3 = q2 * q; // leaves and lands at the speed of the ground
+    return [x0 * (2 * q3 - 3 * q2 + 1) + k * (q3 - 2 * q2 + q) + x1 * (3 * q2 - 2 * q3) + k * (q3 - q2), y0 + (-A - .012 * strike - y0) * q - (.025 + .15 * run) * Math.sin(Math.PI * Math.pow(q, .8)), -off + (off + strike) * this.ease(q * 1.25)]; },
+  // rise and fall of the hips, down is positive: lowest at heel strike when walking, at mid-stance when running
+  bob(p, G) { const c = x => Math.cos(x * Math.PI * 4); return G.on * ((.014 + .014 * c(p - .04)) * (1 - G.run) + (.03 + .024 * c(p - G.duty / 2)) * G.run); },
+  // where a knee or elbow goes; d is 1 to bend forwards, -1 backwards
+  knee(hx, hy, fx, fy, a, b, d) { const x = fx - hx, y = fy - hy, D = Math.hypot(x, y) || 1e-4, e = Math.min(D, (a + b) * .9995), m = (a * a - b * b + e * e) / (2 * e), h = Math.sqrt(Math.max(0, a * a - m * m)); return [hx + x / D * m + y / D * h * d, hy + y / D * m - x / D * h * d]; }
+};
 const noise = x => { const i = Math.floor(x); return lerp(hash(i), hash(i + 1), smooth(x - i)) * 2 - 1; };
 
 /* A ghost: hair and dress are verlet strands, so she is mostly made of motion. */
@@ -177,7 +196,7 @@ const W = {
     for (const c of this.chasms) { if (H.x <= c[0] - 14 && nx > c[0] - 16) { nx = c[0] - 16; H.blocked = c; } if (H.x >= c[1] + 10 && nx < c[1] + 14) nx = c[1] + 14; }
     nx = Math.max(nx, 40);
     if (gap && H.x > gap[0] - 26 && C.x > lerp(gap[0], gap[1], .72) && tx !== null) { H.crouch += dt; if (H.crouch > .9) { H.crouch = 0; H.state = 'air'; H.vy = -265; H.face = 1; H.x = gap[0] + 2; this.event('leap'); return; } } else H.crouch = Math.max(0, H.crouch - dt * 2);
-    const moved = Math.abs(nx - H.x) / dt; if (moved < 4) H.vx = 0; const op = H.phase; H.phase += moved * dt / 17; if (Math.floor(op / Math.PI) !== Math.floor(H.phase / Math.PI)) this.sound('step');
+    const moved = Math.abs(nx - H.x) / dt; if (moved < 4) H.vx = 0; const op = H.phase; H.gv = lerp(H.gv || 0, moved, Math.min(1, dt * 12)); H.phase += moved * dt * TAU / (Gait.of(H.gv / 100).S * 100); if (Math.floor(op / Math.PI) !== Math.floor(H.phase / Math.PI)) this.sound('step');
     if (moved > 8) H.face = Math.sign(nx - H.x) || 1; else if (H.look) H.face = H.look;
     H.x = nx; const deck = this.bogs.find(b => b.bridged && H.x > b.a - 24 && H.x < b.b + 24); H.y = this.ground(H.x) - (deck ? 13 * smooth(Math.min(H.x - deck.a + 24, deck.b + 24 - H.x) / 24) : 0);
     for (const s of L.stones) if (H.x > s && s > this.check) { this.check = s; this.event('stone'); }

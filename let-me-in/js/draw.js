@@ -86,9 +86,12 @@ const Draw = (() => {
 
   function man(H, t, ink) {
     const sink = H.sink * 50, wnd = W.wind[W.col(H.x)], air = H.state === 'air', kn = W.kneel > 0 || W.snuffing > 0 && !air ? 1 : 0, cr = smooth(H.crouch * 1.4); H.kn = lerp(H.kn || 0, kn, .08);
-    g.save(); g.translate(H.x, H.y + sink); g.scale(H.face, 1); const c = '#120a16', drop = H.kn * 26 + cr * 12, run = Math.min(1, Math.abs(H.vx) / 90), ph = H.phase; g.lineCap = 'round'; g.lineJoin = 'round';
-    g.strokeStyle = c; g.lineWidth = 8.5; for (const o of [0, Math.PI]) { const s = Math.sin(ph + o) * run, l = Math.max(0, Math.cos(ph + o)) * run; let fx = s * 18, fy = -l * 9, kx = s * 9 + 6, ky = -22 - l * 4; if (air) { fx = o ? -20 : 18; fy = o ? -4 : -10; kx = o ? -4 : 14; } if (H.kn > .3) { fx = o ? -20 : 8; kx = o ? -2 : 15; ky = o ? -4 : -22; } line(0, -44 + drop, kx, Math.max(ky, -44 + drop + 6), fx, fy); g.lineWidth = 7.5; line(fx, fy, fx + 8, fy); }
-    const bob = Math.abs(Math.sin(ph)) * run * 2.5 - drop, lean = run * 5 + (air ? 8 : 0) + H.kn * 10, fl = clamp(wnd * H.face * 22 - run * 13 - (air ? 20 : 0) + noise(t * 2) * 4, -44, 34);
+    g.save(); g.translate(H.x, H.y + sink); g.scale(H.face, 1); const c = '#120a16', drop = H.kn * 26 + cr * 12, run = Math.min(1, Math.abs(H.vx) / 90), ph = H.phase, G = Gait.of(air ? 0 : (H.gv || 0) / 100 * (Math.abs(H.vx) > 2 ? 1 : 0)), hb = Gait.bob(ph / TAU, G) * 100, fall = clamp((H.vy || 0) / 300, -1, 1); g.lineCap = 'round'; g.lineJoin = 'round';
+    g.strokeStyle = c; const hy0 = -44 + drop + hb; for (const i of [0, 1]) { let fx, fy, tilt = 0;
+      if (H.kn > .3) { g.lineWidth = 8.5; line(0, -44 + drop, i ? -2 : 15, i ? -4 : -22, fx = i ? -20 : 8, fy = i ? -4 : 0); g.lineWidth = 7.5; line(fx, fy, fx + 8, fy); continue; }
+      if (air) [fx, fy, tilt] = i ? [-20 + 10 * Math.max(0, fall), -12, -.7] : [18, -14 + 9 * Math.max(0, fall), .15]; else { const a = Gait.foot(ph / TAU + i / 2, G); fx = lerp(i ? -4 : 4, a[0] * 100, G.on); fy = lerp(-3.2, a[1] * 100, G.on); tilt = a[2] * G.on; }
+      const k = Gait.knee(0, hy0, fx, fy, 21.6, 21.6, 1), cs = Math.cos(tilt), sn = Math.sin(tilt); g.lineWidth = 9.5; line(0, hy0, k[0], k[1]); g.lineWidth = 7; line(k[0], k[1], fx, fy); g.lineWidth = 5.5; line(fx - 2 * cs + sn, fy + cs, fx + 7.5 * cs + sn, fy + cs - 7.5 * sn); }
+    const bob = -hb - drop, lean = run * 5 + (air ? 8 : 0) + H.kn * 10, fl = clamp(wnd * H.face * 22 - run * 13 - (air ? 20 : 0) + noise(t * 2) * 4, -44, 34);
     g.save(); g.translate(0, -bob); g.fillStyle = c; // greatcoat
     g.beginPath(); g.moveTo(-9 + lean, -80); g.quadraticCurveTo(-18 + lean * .5, -64, -13, -44); g.quadraticCurveTo(-16 + fl * .4, -26, -19 + fl, -12 + Math.abs(fl) * .12); g.lineTo(-6 + fl * .7, -17); g.lineTo(4 + fl * .4, -11); g.lineTo(13 + fl * .22, -15); g.quadraticCurveTo(13, -36, 13, -50); g.quadraticCurveTo(17 + lean, -66, 10 + lean, -80); g.fill();
     g.strokeStyle = hex(ink.line, .5); g.lineWidth = 1.2; line(6 + lean * .7, -72, 8, -44, 9 + fl * .2, -20); line(-7 + lean * .6, -70, -8, -46, -10 + fl * .6, -20);
